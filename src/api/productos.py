@@ -1,0 +1,199 @@
+from fastapi import APIRouter, Depends, HTTPException, status, Query
+from typing import Optional
+from sqlmodel import Session, select
+from sqlalchemy import func
+from src.database.database import get_session
+from src.models.models import Producto, Variante
+from src.models.categoria import Categoria
+from src.schemas.producto import ProductoCreate, ProductoRead, ProductoPatch, ProductoUpdate, VarianteRead, VarianteCreate, VarianteUpdate, VariantePatch, PaginatedResponse
+from src.core.security import get_current_admin
+
+error_404 = ["Producto no encontrado"]
+
+router_publico = APIRouter(prefix="/productos", tags=["Productos (publico)"])
+
+# --- Listar todos los productos ---
+@router_publico.get("/", response_model=PaginatedResponse[ProductoRead])
+def listar_productos(
+    session: Session = Depends(get_session),
+    offset: int = Query(0, ge=0, description="Registros a saltar"),
+    limit: int = Query(20, ge=1, le=100, description="Cantidad máxima de registros a retornar"),
+    categoria_id: Optional[int] = Query(None, description="Filtrar por categoría"),
+    search: Optional[str] = Query(None, description="Buscar por nombre"),
+    orden: Optional[str] = Query("nombre", description="Campo por el cual ordenar (nombre, precio)"),
+    ):
+
+    query = select(Producto).where(Producto.activo == True)
+
+    if categoria_id is not None:
+        query = query.where(Producto.categoria_id == categoria_id)
+
+    if search and search.strip():
+        query = query.where(Producto.nombre.ilike(f"%{search}%"))
+
+    count_query = select(func.count()).select_from(query.subquery())
+    total = session.exec(count_query).one()
+
+    if orden == "precio": 
+        query = query.order_by(Producto.precio)
+    else:
+        query = query.order_by(Producto.nombre)
+
+    query = query.offset(offset).limit(limit)
+
+    items = session.exec(query).all()
+
+    return PaginatedResponse[ProductoRead](total=total, offset=offset, limit=limit, items=items)
+
+# --- Obtener un producto por ID ---
+@router_publico.get("/{producto_id}", response_model=ProductoRead, responses={404: {"description": "Product Not Found"}})
+def obtener_producto(producto_id: int, session: Session = Depends(get_session)):
+    producto = session.get(Producto, producto_id)
+    if not producto:
+        raise HTTPException(status_code=404, detail=error_404[0])
+    return producto
+
+
+router = APIRouter(prefix="/admin/productos", tags=["Productos"], dependencies=[Depends(get_current_admin)])
+
+# --- Crear un producto con sus variantes ---
+@router.post("/", response_model=ProductoRead, status_code=status.HTTP_201_CREATED)
+def crear_producto(producto_data: ProductoCreate, session: Session = Depends(get_session)):
+    # Validar que la categoría exista si se envía
+    if producto_data.categoria_id is not None:
+        categoria = session.get(Categoria, producto_data.categoria_id)
+        if not categoria:
+            raise HTTPException(status_code=404, detail="Categoría no encontrada")
+
+    producto = Producto(
+        nombre=producto_data.nombre,
+        descripcion=producto_data.descripcion,
+        precio=producto_data.precio,
+        activo=producto_data.activo,
+        categoria_id=producto_data.categoria_id,
+    )
+    session.add(producto)
+    session.commit()
+    session.refresh(producto)
+
+    for variante_data in producto_data.variantes:
+        variante = Variante(**variante_data.model_dump(), producto_id=producto.id)
+        session.add(variante)
+    session.commit()
+    session.refresh(producto)
+
+    return producto
+
+# --- Agregar una variante a un producto ---
+@router.post("/{producto_id}/variantes", response_model=VarianteRead, status_code=201, responses={404: {"description": "Product Not Found"}, 400: {"description": "SKU already exists"}})
+def agregar_variante(
+    producto_id: int,
+    variante_data: VarianteCreate,
+    session: Session = Depends(get_session)
+):
+    producto = session.get(Producto, producto_id)
+    if not producto:
+        raise HTTPException(status_code=404, detail=error_404[0])
+
+    variante = Variante(
+        **variante_data.model_dump(),
+        producto_id=producto_id
+    )
+    session.add(variante)
+    session.commit()
+    session.refresh(variante)
+    return variante
+
+# --- Eliminar un producto (y sus variantes en cascada) ---
+@router.delete("/{producto_id}", status_code=status.HTTP_204_NO_CONTENT, responses={404: {"description": "Product Not Found"}})
+def eliminar_producto(producto_id: int, session: Session = Depends(get_session)):
+    producto = session.get(Producto, producto_id)
+    if not producto:
+        raise HTTPException(status_code=404, detail=error_404[0])
+    session.delete(producto)
+    session.commit()
+    return None
+
+# --- Reemplazo total del producto ---
+@router.put("/{producto_id}", response_model=ProductoRead, responses={404: {"description": "Product Not Found"}})
+def reemplazar_producto(
+    producto_id: int,
+    producto_data: ProductoUpdate,
+    session: Session = Depends(get_session)
+):
+    producto = session.get(Producto, producto_id)
+    if not producto:
+        raise HTTPException(status_code=404, detail=error_404[0])
+
+    producto.nombre = producto_data.nombre
+    producto.descripcion = producto_data.descripcion
+    producto.categoria = producto_data.categoria_id
+    producto.activo = producto_data.activo
+
+    session.add(producto)
+    session.commit()
+    session.refresh(producto)
+    return producto
+
+# --- Actualización parcial de un producto ---
+@router.patch("/{producto_id}", response_model=ProductoRead, responses={404: {"description": "Product Not Found"}})
+def actualizar_producto_parcial(
+    producto_id: int,
+    producto_data: ProductoPatch,
+    session: Session = Depends(get_session)
+):
+    producto = session.get(Producto, producto_id)
+    if not producto:
+        raise HTTPException(status_code=404, detail=error_404[0])
+
+    datos = producto_data.model_dump(exclude_unset=True)
+    for campo, valor in datos.items():
+        setattr(producto, campo, valor)
+
+    session.add(producto)
+    session.commit()
+    session.refresh(producto)
+    return producto
+
+# --- Reemplazo total de una variante ---
+@router.put("/{producto_id}/variantes/{variante_id}", response_model=VarianteRead, responses={404: {"description": "Variante Not Found"}})
+def reemplazar_variante(
+    producto_id: int,
+    variante_id: int,
+    variante_data: VarianteUpdate,
+    session: Session = Depends(get_session)
+):
+    variante = session.get(Variante, variante_id)
+    if not variante or variante.producto_id != producto_id:
+        raise HTTPException(status_code=404, detail="Variante no encontrada para este producto")
+
+    variante.talla = variante_data.talla
+    variante.color = variante_data.color
+    variante.precio = variante_data.precio
+    variante.stock = variante_data.stock
+
+    session.add(variante)
+    session.commit()
+    session.refresh(variante)
+    return variante
+
+# --- Actualización parcial de una variante ---
+@router.patch("/{producto_id}/variantes/{variante_id}", response_model=VarianteRead, responses={404: {"description": "Variante Not Found"}})
+def actualizar_variante_parcial(
+    producto_id: int,
+    variante_id: int,
+    variante_data: VariantePatch,
+    session: Session = Depends(get_session)
+):
+    variante = session.get(Variante, variante_id)
+    if not variante or variante.producto_id != producto_id:
+        raise HTTPException(status_code=404, detail="Variante no encontrada para este producto")
+
+    datos = variante_data.model_dump(exclude_unset=True)
+    for campo, valor in datos.items():
+        setattr(variante, campo, valor)
+
+    session.add(variante)
+    session.commit()
+    session.refresh(variante)
+    return variante

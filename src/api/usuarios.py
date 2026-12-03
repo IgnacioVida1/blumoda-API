@@ -1,0 +1,53 @@
+from src.core.security import get_current_admin
+from typing import Annotated, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
+from src.schemas.usuarios import UsuarioRead
+from src.schemas.producto import PaginatedResponse
+from src.database.database import get_session
+from src.models.models import Usuario
+from sqlmodel import Session, select
+from sqlalchemy import func
+
+router = APIRouter(prefix="/usuarios", tags=["Usuarios"], dependencies=[Depends(get_current_admin)])
+
+# --- Listar todos los usuarios ---
+@router.get("/", response_model=PaginatedResponse[UsuarioRead])
+def listar_usuarios(
+    session: Session = Depends(get_session),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    search: Optional[str] = Query(None, description="Buscar usuarios por nombre o correo"),
+    admin: Annotated[Usuario, Depends(get_current_admin)] = None
+):
+    query = select(Usuario)
+
+    if search:
+        query = query.where(
+            (Usuario.username.ilike(f"%{search}%")) |
+            (Usuario.email.ilike(f"%{search}%"))
+        )
+    query = query.order_by(Usuario.username)
+
+    count_query = select(func.count()).select_from(query.subquery())
+    total = session.exec(count_query).one()
+    items = session.exec(query.offset(offset).limit(limit)).all()
+
+    return PaginatedResponse[UsuarioRead](
+        total=total,
+        offset=offset,
+        limit=limit,
+        items=items
+    )
+    
+
+# --- Obtener un usuario por ID ---
+@router.get("/{usuario_id}", response_model=UsuarioRead)
+def obtener_usuario(
+    usuario_id: int,
+    session: Session = Depends(get_session),
+    admin: Annotated[Usuario, Depends(get_current_admin)] = None
+):
+    usuario = session.get(Usuario, usuario_id)
+    if not usuario:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado")
+    return usuario
