@@ -12,3 +12,5 @@ test/
 .gitignore
 README.md
 alembic/versions/*.pyc
+/zap-report
+zap-report/
