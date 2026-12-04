@@ -14,3 +14,4 @@ README.md
 alembic/versions/*.pyc
 /zap-report
 zap-report/
+seed_admin.py

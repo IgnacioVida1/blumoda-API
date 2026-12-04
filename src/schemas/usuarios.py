@@ -17,3 +17,12 @@ class UsuarioRead(BaseModel):
 
     class Config:
         from_attributes = True
+
+class UsuarioMe(BaseModel):
+    id: int
+    username: str
+    email: Optional[str] = None
+    is_admin: bool
+
+    class Config:
+        from_attributes = True

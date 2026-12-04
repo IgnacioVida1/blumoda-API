@@ -1,10 +1,10 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from src.core.security import verify_password, create_access_token, get_password_hash
+from src.core.security import verify_password, create_access_token, get_password_hash, get_current_user
 from src.database.database import get_session
 from src.models.models import Usuario
-from src.schemas.usuarios import UsuarioRead, UsuarioRegister
+from src.schemas.usuarios import UsuarioRead, UsuarioRegister, UsuarioMe
 from sqlmodel import Session, select
 
 router = APIRouter(prefix="/auth", tags=["Autenticación"])
@@ -61,3 +61,7 @@ async def login(
     access_token = create_access_token(data={"sub": usuario.username})
 
     return {"access_token": access_token, "token_type": "bearer"}
+
+@router.get("/me", response_model=UsuarioMe)
+def obtener_perfil(usuario: Usuario = Depends(get_current_user)):
+    return usuario
