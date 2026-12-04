@@ -197,3 +197,17 @@ def actualizar_variante_parcial(
     session.commit()
     session.refresh(variante)
     return variante
+
+# --- Eliminar una variante de un producto ---
+@router.delete("/{producto_id}/variantes/{variante_id}", status_code=204)
+def eliminar_variante(
+    producto_id: int,
+    variante_id: int,
+    session: Session = Depends(get_session)
+):
+    variante = session.get(Variante, variante_id)
+    if not variante or variante.producto_id != producto_id:
+        raise HTTPException(status_code=404, detail="Variante no encontrada")
+    session.delete(variante)
+    session.commit()
+    return None
