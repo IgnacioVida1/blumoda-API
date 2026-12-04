@@ -1,0 +1,16 @@
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.coverage
+coverage.xml
+tests/
+test/
+.env
+.env.docker
+.git
+README.md
+alembic/versions/*.pyc
+/zap-report
+zap-report/
+seed_admin.py
