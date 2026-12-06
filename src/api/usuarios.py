@@ -7,7 +7,7 @@ from src.database.database import get_session
 from src.models.models import Usuario
 from sqlmodel import Session, select
 from sqlalchemy import func
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, EmailStr
 
 router = APIRouter(prefix="/usuarios", tags=["Usuarios"], dependencies=[Depends(get_current_admin)])
 
@@ -67,6 +67,46 @@ def cambiar_estado_usuario(
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
     
     usuario.activo = data.activo
+    session.add(usuario)
+    session.commit()
+    session.refresh(usuario)
+    return usuario
+
+router_publico = APIRouter(prefix="/me/usuarios", tags=["Usuarios (publico)"])
+# Esquema para actualizar el perfil
+class UsuarioUpdateMe(BaseModel):
+    email: Optional[EmailStr] = None
+    telefono: Optional[str] = Field(default=None, max_length=20)
+    password: Optional[str] = Field(default=None, min_length=8)
+
+
+@router.patch("/me", response_model=UsuarioMe)
+def actualizar_mi_perfil(
+    data: UsuarioUpdateMe,
+    usuario: Usuario = Depends(get_current_user),
+    session: Session = Depends(get_session)
+):
+    # Actualizar email si se envía
+    if data.email is not None:
+        # Verificar que el email no esté en uso por otro usuario
+        existente = session.exec(
+            select(Usuario).where(
+                Usuario.email == data.email,
+                Usuario.id != usuario.id
+            )
+        ).first()
+        if existente:
+            raise HTTPException(status_code=400, detail="El email ya está en uso")
+        usuario.email = data.email
+
+    # Actualizar teléfono si se envía
+    if data.telefono is not None:
+        usuario.telefono = data.telefono
+
+    # Actualizar contraseña si se envía
+    if data.password is not None:
+        usuario.hashed_password = get_password_hash(data.password)
+
     session.add(usuario)
     session.commit()
     session.refresh(usuario)
