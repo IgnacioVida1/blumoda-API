@@ -1,4 +1,4 @@
-from src.core.security import get_current_admin
+from src.core.security import get_current_admin, get_current_user
 from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from src.schemas.usuarios import UsuarioRead, UsuarioMe
