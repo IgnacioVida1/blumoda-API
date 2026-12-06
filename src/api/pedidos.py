@@ -130,7 +130,7 @@ def crear_pedido(
 
         producto = session.get(Producto, variante.producto_id)
         if not producto or not producto.activo:
-            raise HTTPException(400, detail=f"El producto de la variante {variante.sku} no está disponible")
+            raise HTTPException(400, detail=f"El producto de la variante {item.variante_id} no está disponible")
 
         if variante.stock < item.cantidad:
             raise HTTPException(
