@@ -78,9 +78,19 @@ def productos_por_categoria(
             prod_query = prod_query.where(Producto.nombre.ilike(f"%{search}%"))
         prod_query = prod_query.order_by(Producto.nombre)
         productos = session.exec(prod_query).all()
+
+        productos_con_variantes = []
+        for prod in productos:
+            variantes = session.exec(
+                select(Variante).where(Variante.producto_id == prod.id)
+            ).all()
+            # Aseguramos que siempre sea un array (vacío si no hay)
+            prod.variantes = variantes if variantes else []
+            productos_con_variantes.append(prod)
+        
         resultado.append({
             "categoria": cat,
-            "productos": productos,
+            "productos": productos_con_variantes,
         })
 
     return {
