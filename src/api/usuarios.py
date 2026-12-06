@@ -80,7 +80,7 @@ class UsuarioUpdateMe(BaseModel):
     password: Optional[str] = Field(default=None, min_length=8)
 
 
-@router.patch("/me", response_model=UsuarioMe)
+@router_publico.patch("/me", response_model=UsuarioMe)
 def actualizar_mi_perfil(
     data: UsuarioUpdateMe,
     usuario: Usuario = Depends(get_current_user),
