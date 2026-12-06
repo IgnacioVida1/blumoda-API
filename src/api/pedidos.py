@@ -13,6 +13,21 @@ errores = ["Pedido no encontrado"]
 
 router = APIRouter(prefix="/admin/pedidos", tags=["Pedidos"], dependencies=[Depends(get_current_admin)])
 
+# --- Total de ventas de pedidos no cancelados ---
+@router.get("/total-ventas")
+def total_ventas(
+    session: Session = Depends(get_session),
+    estado: Optional[str] = Query(None, description="Filtrar por estado del pedido")
+):
+    query = select(func.sum(Pedido.total))
+    if estado:
+        query = query.where(Pedido.estado == estado)
+    else:
+        query = query.where(Pedido.estado not in ("cancelado", "pendiente"))
+    
+    total = session.exec(query).one()
+    return {"total": total or 0.0, "estado_filtrado": estado}
+
 # --- Listar todos los pedidos ---
 @router.get("/", response_model=PaginatedResponse[PedidoRead])
 def listar_todos_pedidos(
@@ -96,20 +111,6 @@ def eliminar_pedido_admin(
     session.delete(pedido)
     session.commit()
     return None
-
-@router.get("/total-ventas")
-def total_ventas(
-    session: Session = Depends(get_session),
-    estado: Optional[str] = Query(None, description="Filtrar por estado del pedido")
-):
-    query = select(func.sum(Pedido.total))
-    if estado:
-        query = query.where(Pedido.estado == estado)
-    else:
-        query = query.where(Pedido.estado != "cancelado")
-    
-    total = session.exec(query).one()
-    return {"total": total or 0.0, "estado_filtrado": estado}
 
 
 router_publico = APIRouter(prefix="/pedidos", tags=["Pedidos (Usuarios)"])
