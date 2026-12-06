@@ -29,6 +29,7 @@ def registrar_usuario(data: UsuarioRegister, session: Session = Depends(get_sess
     usuario = Usuario(
         username=data.username,
         email=data.email,
+        telefono=data.telefono,
         hashed_password=get_password_hash(data.password),
         is_admin=False,
         activo=True

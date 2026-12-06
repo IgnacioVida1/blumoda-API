@@ -8,6 +8,7 @@ class Usuario(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     username: str = Field(unique=True, index=True)
     email: Optional[str] = Field(default=None, unique=True, index=True)
+    telefono: Optional[str] = Field(default=None, max_length=20)
     hashed_password: str
     is_admin: bool = Field(default=True)
     activo: bool = Field(default=True)
