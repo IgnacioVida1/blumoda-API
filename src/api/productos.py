@@ -60,43 +60,54 @@ router = APIRouter(prefix="/admin/productos", tags=["Productos"], dependencies=[
 @router.get("/por-categoria")
 def productos_por_categoria(
     session: Session = Depends(get_session),
-    offset: int = Query(0, ge=0),
-    limit: int = Query(5, ge=1, le=50),
-    search: Optional[str] = Query(None, description="Buscar producto por nombre")
+    offset: int = Query(0, ge=0, description="Offset de categorías"),
+    limit: int = Query(3, ge=1, le=20, description="Categorías por página"),
+    productos_offset: int = Query(0, ge=0, description="Offset de productos dentro de cada categoría"),
+    productos_limit: int = Query(20, ge=1, le=50, description="Productos por categoría"),
+    search: Optional[str] = Query(None, description="Buscar producto por nombre"),
 ):
-    # 1. Obtener las categorías paginadas
+    # 1. Paginar categorías
     cat_query = select(Categoria).order_by(Categoria.nombre)
     cat_count = select(func.count()).select_from(cat_query.subquery())
     total_categorias = session.exec(cat_count).one()
     categorias = session.exec(cat_query.offset(offset).limit(limit)).all()
 
-    # 2. Para cada categoría, obtener sus productos (filtrados por search si aplica)
+    # 2. Para cada categoría, paginar sus productos y contar el total
     resultado = []
     for cat in categorias:
-        prod_query = select(Producto).where(Producto.categoria_id == cat.id)
+        # Contar total de productos de esta categoría (con filtro de búsqueda)
+        prod_base = select(Producto).where(Producto.categoria_id == cat.id)
         if search:
-            prod_query = prod_query.where(Producto.nombre.ilike(f"%{search}%"))
-        prod_query = prod_query.order_by(Producto.nombre)
+            prod_base = prod_base.where(Producto.nombre.ilike(f"%{search}%"))
+
+        prod_count_query = select(func.count()).select_from(prod_base.subquery())
+        total_productos_cat = session.exec(prod_count_query).one()
+
+        # Traer solo los productos de la página solicitada
+        prod_query = prod_base.order_by(Producto.nombre).offset(productos_offset).limit(productos_limit)
         productos = session.exec(prod_query).all()
 
+        # Cargar variantes de cada producto (solo de los de esta página)
         productos_con_variantes = []
         for prod in productos:
             variantes = session.exec(
                 select(Variante).where(Variante.producto_id == prod.id)
             ).all()
-            # Aseguramos que siempre sea un array (vacío si no hay)
             prod.variantes = variantes if variantes else []
             productos_con_variantes.append(prod)
-        
+
         resultado.append({
             "categoria": cat,
             "productos": productos_con_variantes,
+            "total_productos": total_productos_cat,  # <-- total real para la paginación interior
         })
 
     return {
-        "total": total_categorias,
+        "total": total_categorias,          # total de categorías (paginación exterior)
         "offset": offset,
         "limit": limit,
+        "productos_offset": productos_offset,
+        "productos_limit": productos_limit,
         "items": resultado,
     }
 
