@@ -23,7 +23,7 @@ def total_ventas(
     if estado:
         query = query.where(Pedido.estado == estado)
     else:
-        query = query.where(Pedido.estado not in ("cancelado", "pendiente"))
+        query = query.where(~Pedido.estado.in_(["cancelado", "pendiente"]))
     
     total = session.exec(query).one()
     return {"total": total or 0.0, "estado_filtrado": estado}
