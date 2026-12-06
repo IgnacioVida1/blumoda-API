@@ -1,8 +1,8 @@
-"""initial schema completa
+"""initial schema con telefono
 
-Revision ID: d01a4e7559f4
+Revision ID: 9faf0a43c8a5
 Revises: 
-Create Date: 2026-12-03 00:05:04.272545
+Create Date: 2026-12-06 02:50:45.118278
 
 """
 from typing import Sequence, Union
@@ -13,7 +13,7 @@ import sqlmodel
 
 
 # revision identifiers, used by Alembic.
-revision: str = 'd01a4e7559f4'
+revision: str = '9faf0a43c8a5'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -33,6 +33,7 @@ def upgrade() -> None:
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('username', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
     sa.Column('email', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('telefono', sqlmodel.sql.sqltypes.AutoString(length=20), nullable=True),
     sa.Column('hashed_password', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
     sa.Column('is_admin', sa.Boolean(), nullable=False),
     sa.Column('activo', sa.Boolean(), nullable=False),
