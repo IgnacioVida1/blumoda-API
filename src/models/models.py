@@ -46,7 +46,7 @@ class Pedido(SQLModel, table=True):
 
     # Relaciones
     usuario: Optional["Usuario"] = Relationship(back_populates="pedidos")
-    detalles: List["DetallePedido"] = Relationship(back_populates="pedido")
+    detalles: List["DetallePedido"] = Relationship(back_populates="pedido", cascade_delete=True)
 
 class DetallePedido(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
