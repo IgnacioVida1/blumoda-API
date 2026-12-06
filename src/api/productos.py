@@ -56,6 +56,40 @@ def obtener_producto(producto_id: int, session: Session = Depends(get_session)):
 
 router = APIRouter(prefix="/admin/productos", tags=["Productos"], dependencies=[Depends(get_current_admin)])
 
+# --- Listar por categoria y paginado
+@router.get("/por-categoria")
+def productos_por_categoria(
+    session: Session = Depends(get_session),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(5, ge=1, le=50),
+    search: Optional[str] = Query(None, description="Buscar producto por nombre")
+):
+    # 1. Obtener las categorías paginadas
+    cat_query = select(Categoria).order_by(Categoria.nombre)
+    cat_count = select(func.count()).select_from(cat_query.subquery())
+    total_categorias = session.exec(cat_count).one()
+    categorias = session.exec(cat_query.offset(offset).limit(limit)).all()
+
+    # 2. Para cada categoría, obtener sus productos (filtrados por search si aplica)
+    resultado = []
+    for cat in categorias:
+        prod_query = select(Producto).where(Producto.categoria_id == cat.id)
+        if search:
+            prod_query = prod_query.where(Producto.nombre.ilike(f"%{search}%"))
+        prod_query = prod_query.order_by(Producto.nombre)
+        productos = session.exec(prod_query).all()
+        resultado.append({
+            "categoria": cat,
+            "productos": productos,
+        })
+
+    return {
+        "total": total_categorias,
+        "offset": offset,
+        "limit": limit,
+        "items": resultado,
+    }
+
 # --- Crear un producto con sus variantes ---
 @router.post("/", response_model=ProductoRead, status_code=status.HTTP_201_CREATED)
 def crear_producto(producto_data: ProductoCreate, session: Session = Depends(get_session)):
