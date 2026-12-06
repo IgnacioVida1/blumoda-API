@@ -10,7 +10,7 @@ from src.models.categoria import Categoria
 from src.api.productos import router as productos_router, router_publico as productos_router_publico
 from src.api.categorias import router as categorias_router, router_publico as categorias_router_publico
 from src.api.pedidos import router as pedidos_router, router_publico as pedidos_router_publico
-from src.api.usuarios import router as usuarios_router
+from src.api.usuarios import router as usuarios_router, router_publico as usuarios_router_publico
 from src.api.auth import router as auth_router
 
 from sqlalchemy import text
@@ -48,6 +48,7 @@ app.include_router(categorias_router)
 app.include_router(categorias_router_publico)
 app.include_router(auth_router)
 app.include_router(usuarios_router)
+app.include_router(usuarios_router_publico)
 app.include_router(pedidos_router)
 app.include_router(pedidos_router_publico)
 
