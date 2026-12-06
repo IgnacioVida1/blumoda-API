@@ -81,7 +81,33 @@ def cambiar_estado_pedido(
     session.refresh(pedido)
     return pedido
 
+@router.delete("/{pedido_id}", status_code=204)
+def eliminar_pedido_admin(
+    pedido_id: int,
+    session: Session = Depends(get_session)
+):
+    pedido = session.get(Pedido, pedido_id)
+    if not pedido:
+        raise HTTPException(status_code=404, detail="Pedido no encontrado")
+    
+    if pedido.estado not in ("cancelado", "entregado"):
+        raise HTTPException(status_code=400, detail="Solo se pueden eliminar pedidos cancelados o entregados")
+    
+    session.delete(pedido)
+    session.commit()
+    return None
 
+@router.get("/total-ventas")
+def total_ventas(
+    session: Session = Depends(get_session),
+    estado: Optional[str] = Query(None, description="Filtrar por estado del pedido")
+):
+    query = select(func.sum(Pedido.total))
+    if estado:
+        query = query.where(Pedido.estado == estado)
+    
+    total = session.exec(query).one()
+    return {"total": total or 0.0, "estado_filtrado": estado}
 
 
 router_publico = APIRouter(prefix="/pedidos", tags=["Pedidos (Usuarios)"])

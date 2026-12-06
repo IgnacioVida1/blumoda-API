@@ -6,6 +6,8 @@ from src.models.categoria import Categoria
 from src.schemas.producto import CategoriaCreate, CategoriaRead, CategoriaBase, PaginatedResponse
 from src.core.security import get_current_admin
 
+errores = ["Categoría no encontrada"]
+
 router_publico = APIRouter(prefix="/categorias", tags=["Categorías (Publico)"])
 
 # --- Conseguir todas las categorias ---
@@ -32,7 +34,7 @@ def listar_categorias(
 def obtener_categoria(categoria_id: int, session: Session = Depends(get_session)):
     categoria = session.get(Categoria, categoria_id)
     if not categoria:
-        raise HTTPException(status_code=404, detail="Categoría no encontrada")
+        raise HTTPException(status_code=404, detail=errores[0])
     return categoria
 
 
@@ -55,9 +57,28 @@ def crear_categoria(data: CategoriaCreate, session: Session = Depends(get_sessio
 def eliminar_categoria(categoria_id: int, session: Session = Depends(get_session)):
     categoria = session.get(Categoria, categoria_id)
     if not categoria:
-        raise HTTPException(status_code=404, detail="Categoría no encontrada")
+        raise HTTPException(status_code=404, detail=errores[0])
     if categoria.productos:
         raise HTTPException(status_code=400, detail="No se puede eliminar: tiene productos asociados")
     session.delete(categoria)
     session.commit()
     return None
+
+@router.patch("/{categoria_id}", response_model=CategoriaRead)
+def actualizar_categoria_parcial(
+    categoria_id: int,
+    data: CategoriaBase,
+    session: Session = Depends(get_session)
+):
+    categoria = session.get(Categoria, categoria_id)
+    if not categoria:
+        raise HTTPException(status_code=404, detail=errores[0])
+    
+    datos = data.model_dump(exclude_unset=True)
+    for campo, valor in datos.items():
+        setattr(categoria, campo, valor)
+    
+    session.add(categoria)
+    session.commit()
+    session.refresh(categoria)
+    return categoria

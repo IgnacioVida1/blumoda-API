@@ -7,8 +7,12 @@ from src.database.database import get_session
 from src.models.models import Usuario
 from sqlmodel import Session, select
 from sqlalchemy import func
+from pydantic import BaseModel
 
 router = APIRouter(prefix="/usuarios", tags=["Usuarios"], dependencies=[Depends(get_current_admin)])
+
+class UsuarioActivoUpdate(BaseModel):
+    activo: bool
 
 # --- Listar todos los usuarios ---
 @router.get("/", response_model=PaginatedResponse[UsuarioRead])
@@ -50,4 +54,20 @@ def obtener_usuario(
     usuario = session.get(Usuario, usuario_id)
     if not usuario:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
+    return usuario
+
+@router.patch("/{usuario_id}/activo", response_model=UsuarioRead)
+def cambiar_estado_usuario(
+    usuario_id: int,
+    data: UsuarioActivoUpdate,
+    session: Session = Depends(get_session)
+):
+    usuario = session.get(Usuario, usuario_id)
+    if not usuario:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado")
+    
+    usuario.activo = data.activo
+    session.add(usuario)
+    session.commit()
+    session.refresh(usuario)
     return usuario
