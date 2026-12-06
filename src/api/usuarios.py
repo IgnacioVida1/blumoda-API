@@ -1,7 +1,7 @@
 from src.core.security import get_current_admin
 from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
-from src.schemas.usuarios import UsuarioRead
+from src.schemas.usuarios import UsuarioRead, UsuarioMe
 from src.schemas.producto import PaginatedResponse
 from src.database.database import get_session
 from src.models.models import Usuario
