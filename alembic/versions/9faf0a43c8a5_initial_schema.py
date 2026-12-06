@@ -1,4 +1,4 @@
-"""initial schema con telefono
+"""initial schema
 
 Revision ID: 9faf0a43c8a5
 Revises: 
@@ -33,7 +33,6 @@ def upgrade() -> None:
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('username', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
     sa.Column('email', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('telefono', sqlmodel.sql.sqltypes.AutoString(length=20), nullable=True),
     sa.Column('hashed_password', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
     sa.Column('is_admin', sa.Boolean(), nullable=False),
     sa.Column('activo', sa.Boolean(), nullable=False),
