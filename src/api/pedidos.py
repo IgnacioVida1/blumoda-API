@@ -105,6 +105,8 @@ def total_ventas(
     query = select(func.sum(Pedido.total))
     if estado:
         query = query.where(Pedido.estado == estado)
+    else:
+        query = query.where(Pedido.estado != "cancelado")
     
     total = session.exec(query).one()
     return {"total": total or 0.0, "estado_filtrado": estado}
