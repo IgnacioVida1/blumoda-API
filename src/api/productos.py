@@ -15,17 +15,6 @@ import shutil
 import uuid
 from fastapi import UploadFile, File
 
-s3_client = boto3.client(
-    "s3",
-    endpoint_url=os.getenv("S3_ENDPOINT_URL"),
-    aws_access_key_id=os.getenv("S3_ACCESS_KEY_ID"),
-    aws_secret_access_key=os.getenv("S3_SECRET_ACCESS_KEY"),
-    region_name=os.getenv("S3_REGION", "auto")
-)
-
-BUCKET_NAME = os.getenv("S3_BUCKET_NAME")
-
-
 error_404 = ["Producto no encontrado"]
 
 router_publico = APIRouter(prefix="/productos", tags=["Productos (publico)"])
@@ -316,19 +305,43 @@ def eliminar_variante(
 
 @router.post("/upload-imagen")
 async def subir_imagen(file: UploadFile = File(...)):
+    # Leer variables
+    endpoint = os.getenv("S3_ENDPOINT_URL")
+    access_key = os.getenv("S3_ACCESS_KEY_ID")
+    secret_key = os.getenv("S3_SECRET_ACCESS_KEY")
+    bucket_name = os.getenv("S3_BUCKET_NAME")
+    region = os.getenv("S3_REGION", "auto")
+
+    # Validar que existan
+    if not all([endpoint, access_key, secret_key, bucket_name]):
+        raise HTTPException(status_code=500, detail="Faltan credenciales del S3 en el servidor")
+
+    # Crear el cliente AQUÍ adentro
+    try:
+        s3_client = boto3.client(
+            "s3",
+            endpoint_url=endpoint,
+            aws_access_key_id=access_key,
+            aws_secret_access_key=secret_key,
+            region_name=region
+        )
+    except Exception as e:
+        print(f"Error creando cliente S3: {e}")
+        raise HTTPException(status_code=500, detail="Error de configuración de S3")
+
+    # Generar nombre único
     extension = file.filename.split(".")[-1] if "." in file.filename else "jpg"
     nombre_archivo = f"productos/{uuid.uuid4()}.{extension}"
     
     try:
         s3_client.upload_fileobj(
             file.file,
-            BUCKET_NAME,
+            bucket_name,
             nombre_archivo,
             ExtraArgs={"ContentType": file.content_type}
         )
         
-        url_publica = f"{os.getenv('S3_ENDPOINT_URL')}/{BUCKET_NAME}/{nombre_archivo}"
-        
+        url_publica = f"{endpoint}/{bucket_name}/{nombre_archivo}"
         return {"imagen_url": url_publica}
         
     except ClientError as e:
