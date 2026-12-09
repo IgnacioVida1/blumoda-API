@@ -56,6 +56,35 @@ def obtener_producto(producto_id: int, session: Session = Depends(get_session)):
 
 router = APIRouter(prefix="/admin/productos", tags=["Productos"], dependencies=[Depends(get_current_admin)])
 
+@router.get("/", response_model=PaginatedResponse[ProductoRead])
+def listar_todos_productos_admin(
+    session: Session = Depends(get_session),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(10, ge=1, le=100),
+    categoria_id: Optional[int] = Query(None, description="Filtrar por categoría"),
+    search: Optional[str] = Query(None, description="Buscar por nombre"),
+):
+    query = select(Producto)
+    if categoria_id is not None:
+        query = query.where(Producto.categoria_id == categoria_id)
+    if search:
+        query = query.where(Producto.nombre.ilike(f"%{search}%"))
+    
+    query = query.order_by(Producto.nombre)
+    
+    count_query = select(func.count()).select_from(query.subquery())
+    total = session.exec(count_query).one()
+    items = session.exec(query.offset(offset).limit(limit)).all()
+
+    # Cargar variantes para que el frontend no explote al leer prod.variantes
+    for prod in items:
+        variantes = session.exec(select(Variante).where(Variante.producto_id == prod.id)).all()
+        prod.variantes = variantes if variantes else []
+
+    return PaginatedResponse[ProductoRead](
+        total=total, offset=offset, limit=limit, items=items
+    )
+
 # --- Listar por categoria y paginado
 @router.get("/por-categoria")
 def productos_por_categoria(
