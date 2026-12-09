@@ -8,6 +8,10 @@ from src.models.categoria import Categoria
 from src.schemas.producto import ProductoCreate, ProductoRead, ProductoPatch, ProductoUpdate, VarianteRead, VarianteCreate, VarianteUpdate, VariantePatch, PaginatedResponse
 from src.core.security import get_current_admin
 
+import shutil
+import uuid
+from fastapi import UploadFile, File
+
 error_404 = ["Producto no encontrado"]
 
 router_publico = APIRouter(prefix="/productos", tags=["Productos (publico)"])
@@ -295,3 +299,14 @@ def eliminar_variante(
     session.delete(variante)
     session.commit()
     return None
+
+@router.post("/upload-imagen")
+def subir_imagen(file: UploadFile = File(...)):
+    extension = file.filename.split(".")[-1] if "." in file.filename else "jpg"
+    nombre_archivo = f"{uuid.uuid4()}.{extension}"
+    ruta_guardado = f"uploads/{nombre_archivo}"
+    
+    with open(ruta_guardado, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    return {"imagen_url": f"/uploads/{nombre_archivo}"}

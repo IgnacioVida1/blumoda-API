@@ -33,6 +33,7 @@ class Variante(SQLModel, table=True):
     talla: str
     color: str
     stock: int = Field(default=0)
+    image_url: Optional[str] = Field(default=None)
 
     producto_id: Optional[int] = Field(default=None, foreign_key="producto.id")
     producto: Optional[Producto] = Relationship(back_populates="variantes")

@@ -18,6 +18,7 @@ class VarianteBase(BaseModel):
     talla: str
     color: str
     stock: int = Field(default=0, ge=0, description="Stock no puede ser negativo")
+    imagen_url: Optional[str] = None
 
 class VarianteCreate(VarianteBase):
     pass
@@ -25,6 +26,7 @@ class VarianteCreate(VarianteBase):
 class VarianteRead(VarianteBase):
     id: int
     producto_id: int
+    imagen_url: Optional[str] = None
     class Config:
         from_attributes = True
 
@@ -33,12 +35,14 @@ class VarianteUpdate(BaseModel):
     talla: str
     color: str
     stock: int = Field(..., ge=0)
+    imagen_url: Optional[str] = None
 
 class VariantePatch(BaseModel):
     """Para PATCH: actualización parcial."""
     talla: Optional[str] = None
     color: Optional[str] = None
     stock: Optional[int] = Field(default=None, ge=0)
+    imagen_url: Optional[str] = None
 
 
 # --- Esquemas para Producto ---
