@@ -8,9 +8,23 @@ from src.models.categoria import Categoria
 from src.schemas.producto import ProductoCreate, ProductoRead, ProductoPatch, ProductoUpdate, VarianteRead, VarianteCreate, VarianteUpdate, VariantePatch, PaginatedResponse
 from src.core.security import get_current_admin
 
+import boto3
+import os
+from botocore.exceptions import ClientError
 import shutil
 import uuid
 from fastapi import UploadFile, File
+
+s3_client = boto3.client(
+    "s3",
+    endpoint_url=os.getenv("S3_ENDPOINT_URL"),
+    aws_access_key_id=os.getenv("S3_ACCESS_KEY_ID"),
+    aws_secret_access_key=os.getenv("S3_SECRET_ACCESS_KEY"),
+    region_name=os.getenv("S3_REGION", "auto")
+)
+
+BUCKET_NAME = os.getenv("S3_BUCKET_NAME")
+
 
 error_404 = ["Producto no encontrado"]
 
@@ -301,12 +315,22 @@ def eliminar_variante(
     return None
 
 @router.post("/upload-imagen")
-def subir_imagen(file: UploadFile = File(...)):
+async def subir_imagen(file: UploadFile = File(...)):
     extension = file.filename.split(".")[-1] if "." in file.filename else "jpg"
-    nombre_archivo = f"{uuid.uuid4()}.{extension}"
-    ruta_guardado = f"uploads/{nombre_archivo}"
+    nombre_archivo = f"productos/{uuid.uuid4()}.{extension}"
     
-    with open(ruta_guardado, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-    
-    return {"imagen_url": f"/uploads/{nombre_archivo}"}
+    try:
+        s3_client.upload_fileobj(
+            file.file,
+            BUCKET_NAME,
+            nombre_archivo,
+            ExtraArgs={"ContentType": file.content_type}
+        )
+        
+        url_publica = f"{os.getenv('S3_ENDPOINT_URL')}/{BUCKET_NAME}/{nombre_archivo}"
+        
+        return {"imagen_url": url_publica}
+        
+    except ClientError as e:
+        print(f"Error subiendo a S3: {e}")
+        raise HTTPException(status_code=500, detail="Error al subir la imagen al almacenamiento")

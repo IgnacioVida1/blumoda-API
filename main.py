@@ -13,9 +13,6 @@ from src.api.pedidos import router as pedidos_router, router_publico as pedidos_
 from src.api.usuarios import router as usuarios_router, router_publico as usuarios_router_publico
 from src.api.auth import router as auth_router
 
-from fastapi.staticfiles import StaticFiles
-import os
-
 from sqlalchemy import text
 from src.database.database import engine
 
@@ -24,9 +21,6 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(lifespan=lifespan, title="API Tienda de Ropa")
-
-os.makedirs("uploads", exist_ok=True)
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 origins = [
     "http://localhost:5173",
