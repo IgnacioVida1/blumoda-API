@@ -103,7 +103,7 @@ def eliminar_pedido_admin(
 ):
     pedido = session.get(Pedido, pedido_id)
     if not pedido:
-        raise HTTPException(status_code=404, detail="Pedido no encontrado")
+        raise HTTPException(status_code=404, detail=errores[0])
     
     if pedido.estado not in ("cancelado", "entregado"):
         raise HTTPException(status_code=400, detail="Solo se pueden eliminar pedidos cancelados o entregados")
