@@ -11,6 +11,7 @@ from src.core.security import get_current_admin
 import boto3
 import os
 from botocore.exceptions import ClientError
+from botocore.client import Config
 import shutil
 import uuid
 from fastapi import UploadFile, File
@@ -323,7 +324,8 @@ async def subir_imagen(file: UploadFile = File(...)):
             endpoint_url=endpoint,
             aws_access_key_id=access_key,
             aws_secret_access_key=secret_key,
-            region_name=region
+            region_name=region,
+            config=Config(s3={'addressing_style': 'path'})
         )
     except Exception as e:
         print(f"Error creando cliente S3: {e}")
@@ -346,4 +348,4 @@ async def subir_imagen(file: UploadFile = File(...)):
         
     except ClientError as e:
         print(f"Error subiendo a S3: {e}")
-        raise HTTPException(status_code=500, detail="Error al subir la imagen al almacenamiento")
+        raise HTTPException(status_code=500, detail="Error al subir la imagen al almacenamiento" + {e})
