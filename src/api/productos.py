@@ -348,4 +348,4 @@ async def subir_imagen(file: UploadFile = File(...)):
         
     except ClientError as e:
         print(f"Error subiendo a S3: {e}")
-        raise HTTPException(status_code=500, detail="Error al subir la imagen al almacenamiento" + {e})
+        raise HTTPException(status_code=500, detail="Error al subir la imagen al almacenamiento" + e)
